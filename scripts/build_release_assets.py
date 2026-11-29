@@ -31,9 +31,23 @@ INSTALLER_NEXUS_DESCRIPTION = (
     "Use this FOMOD installer to choose the gift amount and dialogue behavior. "
     "Install only one optional file below if you do not use this installer."
 )
+FOMOD_XML_DECLARATION = b'<?xml version="1.0" encoding="UTF-8"?>\n'
+
+
+def validate_fomod_xml_encoding(path: Path) -> None:
+    data = path.read_bytes()
+    relative_path = path.relative_to(ROOT)
+    if b"\0" in data:
+        raise SystemExit(f"{relative_path} contains a NUL byte.")
+    if not data.startswith(FOMOD_XML_DECLARATION):
+        raise SystemExit(
+            f"{relative_path} must start with the Vortex-compatible double-quoted "
+            "UTF-8 XML declaration."
+        )
 
 
 def read_version() -> str:
+    validate_fomod_xml_encoding(FOMOD / "info.xml")
     root = ET.parse(FOMOD / "info.xml").getroot()
     version = root.findtext("Version")
     if version is None or not VERSION_PATTERN.fullmatch(version):
@@ -406,6 +420,7 @@ def validate_autophage_fomod(config: ET.Element, payloads: list[Path]) -> None:
 
 
 def validate_fomod() -> list[Path]:
+    validate_fomod_xml_encoding(FOMOD / "ModuleConfig.xml")
     config = ET.parse(FOMOD / "ModuleConfig.xml").getroot()
     for element in config.iter():
         reference = element.get("path") if element.tag == "image" else None

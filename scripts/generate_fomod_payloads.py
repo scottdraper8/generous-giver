@@ -19,6 +19,8 @@ MULTIPLIER_MODES = ("enabled", "disabled")
 AUTOPHAGE_DIALOGUE_MODES = ("keep", "remove")
 DEFAULT_AUTOPHAGE_SETTINGS = ("enabled", "keep")
 XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance"
+DEFAULT_XML_DECLARATION = b"<?xml version='1.0' encoding='utf-8'?>"
+VORTEX_XML_DECLARATION = b'<?xml version="1.0" encoding="UTF-8"?>'
 
 ET.register_namespace("xsi", XSI_NAMESPACE)
 
@@ -58,15 +60,22 @@ def add_property(
     return child
 
 
-def serialize(root: ET.Element) -> bytes:
+def serialize(
+    root: ET.Element, *, declaration: bytes = DEFAULT_XML_DECLARATION
+) -> bytes:
     ET.indent(root, space="  ")
     body = cast(bytes, ET.tostring(root, encoding="utf-8"))
-    return b"<?xml version='1.0' encoding='utf-8'?>\n" + body + b"\n"
+    return declaration + b"\n" + body + b"\n"
 
 
-def write_xml(path: Path, root: ET.Element) -> None:
+def write_xml(
+    path: Path,
+    root: ET.Element,
+    *,
+    declaration: bytes = DEFAULT_XML_DECLARATION,
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(serialize(root))
+    path.write_bytes(serialize(root, declaration=declaration))
 
 
 def require_child(parent: ET.Element, name: str) -> ET.Element:
@@ -560,7 +569,10 @@ def update_module_config() -> None:
                             "destination": "GAMEDATA/MODS/GenerousGiver",
                         },
                     )
-    write_xml(path, root)
+    # Vortex's FOMOD validator only removes a double-quoted encoding before it
+    # rewrites the document as UTF-16. A single-quoted encoding makes its XML
+    # reader switch encodings at the end of the declaration and reject the file.
+    write_xml(path, root, declaration=VORTEX_XML_DECLARATION)
 
 
 def main() -> None:
